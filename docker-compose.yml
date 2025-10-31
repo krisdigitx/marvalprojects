@@ -4,12 +4,10 @@ networks:
 
 volumes:
   downloads-test:
-  pgdata:
   tmp:
   opdata:
   bundle:
   npm:
-  pgdata-test:
   tmp-test:
   fedata-test:
 
@@ -23,7 +21,8 @@ x-op-build: &build
     DEV_GID: $DEV_GID
 x-op-image: &image
   image:
-    openproject/dev:latest
+    # openproject/dev:latest
+    ghcr.io/marval-global/openproject:latest
 x-op-frontend-build: &frontend-build
   context: .
   dockerfile: ./docker/dev/frontend/Dockerfile
@@ -33,15 +32,17 @@ x-op-frontend-build: &frontend-build
 x-op-backend: &backend
   build:
     <<: *build
-    target: develop
+      # target: production
   <<: [*image, *restart_policy]
   environment:
     LOCAL_DEV_CHECK: "${LOCAL_DEV_CHECK:?The docker-compose file for OpenProject has moved to https://github.com/opf/openproject-docker-compose}"
-    RAILS_ENV: development
+    RAILS_ENV: production
     OPENPROJECT_CACHE__MEMCACHE__SERVER: cache:11211
     OPENPROJECT_RAILS__CACHE__STORE: file_store
     OPENPROJECT_RAILS__RELATIVE__URL__ROOT: "${OPENPROJECT_RAILS__RELATIVE__URL__ROOT:-}"
-    DATABASE_URL: postgresql://${DB_USERNAME:-postgres}:${DB_PASSWORD:-postgres}@${DB_HOST:-db}:${DB_PORT:-5432}/${DB_DATABASE:-openproject}
+      #DATABASE_URL: postgresql://${DB_USERNAME:-postgres}:${DB_PASSWORD:-postgres}@${DB_HOST:-db}:${DB_PORT:-5432}/${DB_DATABASE:-openproject}
+    DATABASE_URL: postgres://marvalpostgresqladmin:pzORlxp9Y7KLtAVQ127t@marvalprojects.postgres.database.azure.com:5432/openprojectnew
+    SECRET_KEY_BASE: "${SECRET_KEY_BASE:?set this in .env}"
     OPENPROJECT_EDITION: ${OPENPROJECT_EDITION:-standard}
     OPENPROJECT_WEB_MAX__THREADS: 1
     OPENPROJECT_WEB_MIN__THREADS: 1
@@ -50,7 +51,7 @@ x-op-backend: &backend
   volumes:
     - ".:/home/dev/openproject"
     - "opdata:/var/openproject/assets"
-    - "bundle:/usr/local/bundle"
+      #    - "bundle:/usr/local/bundle"
     - "tmp:/home/dev/openproject/tmp"
   tmpfs:
     - /home/dev/openproject/tmpfs/pids:uid=$DEV_UID,gid=$DEV_GID
@@ -62,9 +63,9 @@ services:
     <<: *backend
     tty: true
     stdin_open: true
-    command: run-app
+      #command: run-app
+    command: bundle exec rails server -b 0.0.0.0
     depends_on:
-      - db
       - cache
       - frontend
     ports:
@@ -74,7 +75,6 @@ services:
     <<: *backend
     command: bundle exec good_job start
     depends_on:
-      - db
       - cache
 
   frontend:
@@ -91,19 +91,6 @@ services:
     ports:
       - "${FE_PORT:-4200}:4200"
 
-  db:
-    image: postgres:17
-    <<: *restart_policy
-    stop_grace_period: "3s"
-    volumes:
-      - "pgdata:/var/lib/postgresql/data"
-    environment:
-      POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_DATABASE:-openproject}
-    networks:
-      - network
-
   cache:
     image: memcached
     <<: *restart_policy
@@ -111,18 +98,6 @@ services:
       - network
 
 ######### Testing stuff below ############
-
-  db-test:
-    image: postgres:17
-    stop_grace_period: "3s"
-    volumes:
-      - "pgdata-test:/var/lib/postgresql/data"
-    environment:
-      POSTGRES_DB: openproject
-      POSTGRES_USER: openproject
-      POSTGRES_PASSWORD: openproject
-    networks:
-      - testing
 
   frontend-test:
     build:
@@ -148,14 +123,13 @@ services:
     networks:
       - testing
     depends_on:
-      - db-test
       - selenium-hub
       - frontend-test
       - cuprite-chrome
     environment:
       RAILS_ENV: test
       OPENPROJECT_RAILS__RELATIVE__URL__ROOT: "${OPENPROJECT_RAILS__RELATIVE__URL__ROOT:-}"
-      DATABASE_URL: postgresql://openproject:openproject@db-test/openproject
+      DATABASE_URL: postgres://marvalpostgresqladmin:pzORlxp9Y7KLtAVQ127t@marvalprojects.postres.database.azure.com:5432/openprojectnew
       DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: "true"
       SELENIUM_GRID_URL: http://selenium-hub:4444/wd/hub
       CHROME_URL: http://cuprite-chrome:3333
